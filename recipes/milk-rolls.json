@@ -1,7 +1,11 @@
 {
   "title": "牛奶小餐包",
   "category": "麵包",
-  "tags": ["直接法", "基礎款"],
+  "sub": "餐包甜麵包",
+  "tags": [
+    "直接法",
+    "基礎款"
+  ],
   "time": 180,
   "servings": 12,
   "servingsUnit": "個",
@@ -9,17 +13,51 @@
   "mold": "烤盤",
   "intro": "鬆軟帶奶香，當早餐或夾餡都適合。",
   "ingredients": [
-    { "group": "麵團", "items": [
-      { "name": "高筋麵粉", "amount": 300, "unit": "公克" },
-      { "name": "細砂糖", "amount": 30, "unit": "公克" },
-      { "name": "鹽", "amount": 4, "unit": "公克" },
-      { "name": "速發酵母", "amount": 3, "unit": "公克" },
-      { "name": "牛奶", "amount": 200, "unit": "公克" },
-      { "name": "無鹽奶油", "amount": 30, "unit": "公克", "note": "室溫放軟" }
-    ] },
-    { "group": "表面", "items": [
-      { "name": "蛋液", "amount": "適量" }
-    ] }
+    {
+      "group": "麵團",
+      "items": [
+        {
+          "name": "高筋麵粉",
+          "amount": 300,
+          "unit": "公克"
+        },
+        {
+          "name": "細砂糖",
+          "amount": 30,
+          "unit": "公克"
+        },
+        {
+          "name": "鹽",
+          "amount": 4,
+          "unit": "公克"
+        },
+        {
+          "name": "速發酵母",
+          "amount": 3,
+          "unit": "公克"
+        },
+        {
+          "name": "牛奶",
+          "amount": 200,
+          "unit": "公克"
+        },
+        {
+          "name": "無鹽奶油",
+          "amount": 30,
+          "unit": "公克",
+          "note": "室溫放軟"
+        }
+      ]
+    },
+    {
+      "group": "表面",
+      "items": [
+        {
+          "name": "蛋液",
+          "amount": "適量"
+        }
+      ]
+    }
   ],
   "steps": [
     "奶油以外的麵團材料全部放入攪拌缸，揉到表面光滑。",
