@@ -192,7 +192,8 @@
       '<main class="wrap">' +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
       '<input id="q" type="search" placeholder="找菜名或食材，例如：奶油" autocomplete="off" value="' + esc(state.q) + '"></div>' +
-      '<button class="wish-strip"><b>想做清單</b><span>先存連結或截圖，之後再做</span><i>' + wishes().length + ' 則 ›</i></button>' +
+      '<button class="wish-strip"><b>想做清單</b><span>' + (wishTodo() ? '有 ' + wishTodo() + ' 則還沒分類，記得整理' : '先存連結或截圖，之後再做') +
+      '</span><i>' + wishes().length + ' 則 ›</i></button>' +
       '<div id="chips"></div><div id="grid" class="list"></div></main>' +
       '<button class="fab" id="add">＋ 新增食譜</button>';
     drawChips();
@@ -373,6 +374,7 @@
     else localStorage.removeItem('wishes');
   })();
   function wishes() { return window.WISHES || []; }
+  function wishTodo() { return wishes().filter(function (w) { return !w.category; }).length; }
 
   function linkify(t) {
     return esc(t).replace(/https?:\/\/[^\s<]+/g, function (u) {
@@ -391,21 +393,54 @@
       '<section class="panel"><textarea id="w-text" rows="3" placeholder="想做什麼？可以直接貼上連結"></textarea>' +
       '<img id="w-preview" class="preview" hidden alt="">' +
       '<div class="adds"><label class="ghost">＋ 加截圖<input id="w-photo" type="file" accept="image/*" hidden></label></div>' +
+      '<div class="w-pick"><span>分類<em>可以先不選，之後再整理</em></span><div class="pick" id="w-cat"></div></div>' +
       '<p class="error" id="w-err"></p><button class="primary" id="w-add">加入清單</button></section>' +
-      '<ul class="wishes" id="w-list"></ul></main>';
+      '<div id="w-filter"></div><ul class="wishes" id="w-list"></ul></main>';
 
     var text = document.getElementById('w-text'), err = document.getElementById('w-err');
     text.value = sessionStorage.getItem('wish-draft') || '';
 
+    var filter = '';      // 目前只看哪一類（'' 是全部，TODO 是還沒分類的）
+    var picking = null;   // 正在替哪一則選分類
+    var newCat = '';      // 新增時選的分類
+    var TODO = '待整理';
+
+    function catChips(cur, attr) {
+      return SITE.categories.map(function (c) {
+        return '<button type="button" class="chip' + (c === cur ? ' on' : '') + '" ' + attr + '="' + esc(c) + '">' + esc(c) + '</button>';
+      }).join('');
+    }
+    function drawNewCat() { document.getElementById('w-cat').innerHTML = catChips(newCat, 'data-new'); }
+    drawNewCat();
+
     function draw() {
-      var list = wishes();
+      var all = wishes();
+      var todo = all.filter(function (w) { return !w.category; }).length;
+      var cats = SITE.categories.filter(function (c) { return all.some(function (w) { return w.category === c; }); });
+      if ((filter === TODO && !todo) || (filter && filter !== TODO && cats.indexOf(filter) < 0)) filter = '';
+
+      var tabs = [['', '全部', all.length]];
+      if (todo) tabs.push([TODO, TODO, todo]);
+      cats.forEach(function (c) { tabs.push([c, c, all.filter(function (w) { return w.category === c; }).length]); });
+      document.getElementById('w-filter').innerHTML = !all.length ? '' :
+        (todo ? '<p class="w-remind">有 ' + todo + ' 則還沒分類。點那一則下面的「＋ 分類」整理一下，知道家人密碼的人都可以幫忙。</p>' : '') +
+        '<div class="chips">' + tabs.map(function (t) {
+          return '<button class="chip' + (t[0] === filter ? ' on' : '') + '" data-f="' + esc(t[0]) + '">' + esc(t[1]) + '<i>' + t[2] + '</i></button>';
+        }).join('') + '</div>';
+
+      var list = all.filter(function (w) {
+        return !filter || (filter === TODO ? !w.category : w.category === filter);
+      });
       document.getElementById('w-list').innerHTML = list.length ? list.map(function (w) {
         return '<li data-id="' + esc(w.id) + '">' +
           (w.image ? '<a href="' + esc(wishImg[w.image] ? '#/wish' : w.image) + '"' + (wishImg[w.image] ? '' : ' target="_blank" rel="noopener"') +
             '><img src="' + esc(wishImg[w.image] || w.image) + '" alt="截圖" loading="lazy" onerror="this.parentNode.remove()"></a>' : '') +
           '<div class="w-body">' + (w.text ? '<div class="w-text">' + linkify(w.text) + '</div>' : '') +
+          '<div class="w-meta"><button class="w-tag' + (w.category ? '' : ' todo') + '">' + (w.category ? esc(w.category) + ' ▾' : '＋ 分類') + '</button>' +
           '<span class="when">' + esc(String(w.date).replace(/-/g, '/')) + '</span></div>' +
-          '<button class="del" aria-label="從清單移除">×</button></li>';
+          (picking === w.id ? '<div class="pick w-picker">' + catChips(w.category, 'data-set') +
+            (w.category ? '<button type="button" class="chip" data-set="">取消分類</button>' : '') + '</div>' : '') +
+          '</div><button class="del" aria-label="從清單移除">×</button></li>';
       }).reverse().join('') : '<li class="empty">清單是空的。</li>';
     }
     draw();
@@ -425,6 +460,18 @@
       }).then(function () { btn.disabled = false; });
     }
 
+    document.getElementById('w-cat').onclick = function (e) {
+      var c = e.target.closest('[data-new]');
+      if (!c) return;
+      newCat = newCat === c.dataset.new ? '' : c.dataset.new;
+      drawNewCat();
+    };
+    document.getElementById('w-filter').onclick = function (e) {
+      var f = e.target.closest('[data-f]');
+      if (!f) return;
+      filter = f.dataset.f;
+      draw();
+    };
     document.getElementById('back').onclick = function () { location.hash = '#/'; };
     document.getElementById('w-photo').onchange = function () {
       var f = this.files[0], pv = document.getElementById('w-preview');
@@ -438,6 +485,7 @@
       var d = new Date(), id = 'w-' + Date.now().toString(36);
       var item = { id: id, date: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) };
       if (t) item.text = t;
+      if (newCat) item.category = newCat;
       var files = [];
       if (photo) {
         item.image = 'images/wish/' + id + '.jpg';
@@ -445,16 +493,31 @@
         wishImg[item.image] = photo;
       }
       save(this, function (list) { list.push(item); return { list: list, files: files }; }, '想做清單：新增', function () {
-        text.value = ''; photo = null;
+        text.value = ''; photo = null; newCat = ''; drawNewCat();
         sessionStorage.removeItem('wish-draft');
         document.getElementById('w-preview').hidden = true;
         document.getElementById('w-photo').value = '';
       });
     };
     document.getElementById('w-list').onclick = function (e) {
+      var li = e.target.closest('li[data-id]');
+      if (!li) return;
+      var id = li.dataset.id;
+      if (e.target.closest('.w-tag')) {
+        picking = picking === id ? null : id;
+        return draw();
+      }
+      var set = e.target.closest('[data-set]');
+      if (set) {
+        var value = set.dataset.set;
+        return save(set, function (list) {
+          var w = list.find(function (x) { return x.id === id; });
+          if (w) { if (value) w.category = value; else delete w.category; }
+          return { list: list, files: [] };
+        }, '想做清單：整理', function () { picking = null; });
+      }
       var b = e.target.closest('.del');
       if (!b) return;
-      var id = b.parentNode.dataset.id;
       if (!confirm('確定要從清單移除嗎？')) return;
       save(b, function (list) {
         var w = list.find(function (x) { return x.id === id; });

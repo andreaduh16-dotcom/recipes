@@ -479,3 +479,17 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .tiles { grid-template-columns: repeat(9, 1fr); }
 @media (max-width: 960px) { .tiles { grid-template-columns: repeat(5, 1fr); } }
 @media (max-width: 560px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+
+/* 想做清單：分類與整理 */
+.w-pick { margin-top: 14px; }
+.w-pick > span { display: block; margin-bottom: 6px; font-weight: 600; color: var(--blue); }
+.w-pick em { font-style: normal; font-weight: 400; color: var(--muted); font-size: 15px; margin-left: 8px; }
+.w-pick .chip, .w-picker .chip { height: 38px; padding: 0 14px; font-size: 15px; }
+.w-remind { margin: 22px 0 0; padding: 12px 16px; border-radius: 12px; background: #efe8dc; color: #6f634f; font-size: 16px; line-height: 1.6; }
+#w-filter .chips { margin-top: 14px; }
+#w-filter .chip { height: 40px; padding: 0 16px; font-size: 16px; }
+#w-filter + .wishes { margin-top: 12px; }
+.w-meta { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.w-tag { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--blue-mist); color: var(--blue-deep); font-size: 14px; }
+.w-tag.todo { background: transparent; border: 1px dashed var(--clay); color: #a07657; }
+.w-picker { margin-top: 10px; }
