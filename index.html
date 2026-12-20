@@ -7,15 +7,18 @@
 <meta name="theme-color" content="#3d5266">
 <title>媽媽的食譜</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233d5266'/><text x='50' y='70' font-size='58' text-anchor='middle' fill='%23f5f2ec' font-family='serif'>食</text></svg>">
-<link rel="stylesheet" href="css/style.css">
+<script>
+// 每次開啟都加上時間戳，避免瀏覽器留著舊的樣式與程式
+var V = Date.now();
+document.write('<link rel="stylesheet" href="css/style.css?v=' + V + '">');
+</script>
 </head>
 <body>
 <div id="app"></div>
-<script src="data/site.js"></script>
-<script src="data/recipes.js"></script>
-<script src="data/wishes.js"></script>
-<script src="js/github.js"></script>
-<script src="js/editor.js"></script>
-<script src="js/app.js"></script>
+<script>
+['data/site.js', 'data/recipes.js', 'data/wishes.js', 'js/github.js', 'js/editor.js', 'js/app.js'].forEach(function (f) {
+  document.write('<script src="' + f + '?v=' + V + '"><\/script>');
+});
+</script>
 </body>
 </html>
