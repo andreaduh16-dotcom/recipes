@@ -9,12 +9,16 @@
   function esc(s) { return window.App.esc(s); }
   function $(id) { return document.getElementById(id); }
   function token() { return localStorage.getItem(TOKEN); }
+  var cancelTo = null;   // 從食譜頁進到家人密碼時，取消要回到原本那一頁
 
   function shell(title, body) {
     app.innerHTML = '<div class="bar"><div class="wrap">' +
       '<button class="back" id="cancel">‹ 取消</button><span class="bar-title">' + esc(title) + '</span>' +
       '<span style="width:60px"></span></div></div><main class="wrap form">' + body + '</main>';
-    $('cancel').onclick = function () { history.length > 1 ? history.back() : (location.hash = '#/'); };
+    $('cancel').onclick = function () {
+      if (cancelTo) { var f = cancelTo; cancelTo = null; return f(); }
+      history.length > 1 ? history.back() : (location.hash = '#/');
+    };
     window.scrollTo(0, 0);
   }
 
@@ -59,6 +63,7 @@
       this.disabled = true;
       try {
         localStorage.setItem(TOKEN, await unseal(box, $('pw').value.trim()));
+        cancelTo = null;
         window.App.route();
       } catch (e) {
         $('err').textContent = '密碼不對，再試一次。';
@@ -91,6 +96,7 @@
           return [{ path: 'data/key.json', text: JSON.stringify(box) + '\n' }];
         });
         localStorage.setItem(TOKEN, tk);
+        cancelTo = null;
         window.App.route();
       } catch (e) {
         err.textContent = 'token 無法寫入這個儲存庫，請確認權限設定後再試一次。';
@@ -165,6 +171,7 @@
   }
 
   function open(orig) {
+    cancelTo = null;
     if (!token()) return gate();
     var r = orig || {};
     var cat = r.category || '';
@@ -345,5 +352,38 @@
     };
   }
 
-  window.Editor = { open: open, parseAmount: parseAmount, amountText: amountText, seal: seal, unseal: unseal };
+  /* ---------- 做過的筆記 ---------- */
+
+  // change(notes) 回傳新的筆記陣列；沒有家人密碼時先去輸入密碼並回傳 null
+  async function saveNotes(r, change, message) {
+    if (!token()) {
+      cancelTo = window.App.route;
+      gate();
+      return null;
+    }
+    var out;
+    try {
+      await window.GH.make(SITE.repo, token()).commit(message, async function (read) {
+        var list = window.GH.parseBundle(await read('data/recipes.js'));
+        var cur = list.find(function (x) { return x.id === r.id; });
+        if (!cur) throw new Error('recipe gone');
+        var notes = change((cur.notes || []).slice());
+        if (notes.length) cur.notes = notes; else delete cur.notes;
+        out = cur;
+        var rec = Object.assign({}, cur);
+        delete rec.id;
+        return [
+          { path: 'recipes/' + r.id + '.json', text: JSON.stringify(rec, null, 2) + '\n' },
+          { path: 'data/recipes.js', text: window.GH.bundle(list, SITE.categories) }
+        ];
+      });
+    } catch (e) {
+      if (e.status === 401) localStorage.removeItem(TOKEN);
+      throw e;
+    }
+    window.App.saved(r.id, out);
+    return out;
+  }
+
+  window.Editor = { saveNotes: saveNotes, open: open, parseAmount: parseAmount, amountText: amountText, seal: seal, unseal: unseal };
 })();

@@ -187,6 +187,10 @@
       r.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></section>' +
       (r.tips && r.tips.length ? '<section class="panel"><div class="panel-head"><h3>小叮嚀</h3></div><ul class="tips">' +
         r.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></section>' : '') +
+      '<section class="panel"><div class="panel-head"><h3>做過的筆記</h3></div>' +
+      '<ul class="notes" id="notes"></ul>' +
+      '<div class="note-new"><textarea id="note" rows="2" placeholder="做完記一筆，例如：這次烤 170 度太焦，下次改 160 度"></textarea>' +
+      '<p class="error" id="note-err"></p><button class="primary" id="note-add">記一筆</button></div></section>' +
       (r.source ? '<section class="panel origin"><div class="panel-head"><h3>原稿</h3></div>' +
         '<p>媽媽原本的筆記，點一下可以放大。</p><a href="' + esc(r.source) + '" target="_blank" rel="noopener">' +
         '<img src="' + esc(r.source) + '" alt="食譜原稿" loading="lazy"></a></section>' : '') +
@@ -232,6 +236,47 @@
       this.querySelectorAll('.now').forEach(function (x) { x.classList.remove('now'); });
       if (!was) li.classList.add('now');
     };
+    // 做過的筆記：新的在上面
+    var noteBox = document.getElementById('note'), noteErr = document.getElementById('note-err');
+    noteBox.value = sessionStorage.getItem('note:' + r.id) || '';
+    function drawNotes() {
+      document.getElementById('notes').innerHTML = (r.notes || []).map(function (n, i) {
+        return '<li data-i="' + i + '"><div><span class="when">' + esc(String(n.date).replace(/-/g, '/')) + '</span>' +
+          esc(n.text) + '</div><button class="del" aria-label="刪除這則筆記">×</button></li>';
+      }).reverse().join('');
+    }
+    drawNotes();
+    function noteSave(btn, change, message, done) {
+      noteErr.textContent = '';
+      btn.disabled = true;
+      sessionStorage.setItem('note:' + r.id, noteBox.value);
+      window.Editor.saveNotes(r, change, message).then(function (out) {
+        if (!out) return;   // 已轉到家人密碼畫面
+        r.notes = out.notes;
+        done();
+        drawNotes();
+      }).catch(function () {
+        noteErr.textContent = '沒有存成功，請確認網路後再按一次。';
+      }).then(function () { btn.disabled = false; });
+    }
+    document.getElementById('note-add').onclick = function () {
+      var text = noteBox.value.trim();
+      if (!text) return void (noteErr.textContent = '先寫一點內容再按。');
+      var d = new Date();
+      var date = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      noteSave(this, function (notes) { notes.push({ date: date, text: text }); return notes; },
+        '筆記：' + r.title, function () { noteBox.value = ''; sessionStorage.removeItem('note:' + r.id); });
+    };
+    document.getElementById('notes').onclick = function (e) {
+      var b = e.target.closest('.del');
+      if (!b) return;
+      var n = r.notes[+b.parentNode.dataset.i];
+      if (!confirm('確定要刪除這則筆記嗎？')) return;
+      noteSave(b, function (notes) {
+        return notes.filter(function (x) { return !(x.date === n.date && x.text === n.text); });
+      }, '刪除筆記：' + r.title, function () {});
+    };
+
     var awake = document.getElementById('awake');
     if (awake) {
       awake.onclick = function () {
