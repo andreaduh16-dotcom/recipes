@@ -1,24 +1,66 @@
 {
   "title": "蔥油餅",
   "category": "中式點心",
-  "tags": ["燙麵", "平底鍋"],
+  "sub": "麵食餅類",
+  "tags": [
+    "燙麵",
+    "平底鍋"
+  ],
   "time": 70,
   "servings": 4,
   "servingsUnit": "張",
   "intro": "外酥內軟、層次分明，蔥香十足。",
   "ingredients": [
-    { "group": "麵團", "items": [
-      { "name": "中筋麵粉", "amount": 300, "unit": "公克" },
-      { "name": "滾水", "amount": 120, "unit": "公克" },
-      { "name": "冷水", "amount": 60, "unit": "公克" },
-      { "name": "鹽", "amount": 3, "unit": "公克" }
-    ] },
-    { "group": "內餡", "items": [
-      { "name": "蔥花", "amount": 80, "unit": "公克", "note": "擦乾水分" },
-      { "name": "沙拉油", "amount": 2, "unit": "大匙" },
-      { "name": "鹽", "amount": 1, "unit": "小匙" },
-      { "name": "白胡椒粉", "amount": "少許" }
-    ] }
+    {
+      "group": "麵團",
+      "items": [
+        {
+          "name": "中筋麵粉",
+          "amount": 300,
+          "unit": "公克"
+        },
+        {
+          "name": "滾水",
+          "amount": 120,
+          "unit": "公克"
+        },
+        {
+          "name": "冷水",
+          "amount": 60,
+          "unit": "公克"
+        },
+        {
+          "name": "鹽",
+          "amount": 3,
+          "unit": "公克"
+        }
+      ]
+    },
+    {
+      "group": "內餡",
+      "items": [
+        {
+          "name": "蔥花",
+          "amount": 80,
+          "unit": "公克",
+          "note": "擦乾水分"
+        },
+        {
+          "name": "沙拉油",
+          "amount": 2,
+          "unit": "大匙"
+        },
+        {
+          "name": "鹽",
+          "amount": 1,
+          "unit": "小匙"
+        },
+        {
+          "name": "白胡椒粉",
+          "amount": "少許"
+        }
+      ]
+    }
   ],
   "steps": [
     "麵粉和鹽混合，沖入滾水，用筷子攪成棉絮狀。",

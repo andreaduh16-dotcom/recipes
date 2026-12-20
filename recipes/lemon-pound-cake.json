@@ -1,7 +1,10 @@
 {
   "title": "檸檬磅蛋糕",
-  "category": "西點",
-  "tags": ["常溫蛋糕", "送禮"],
+  "category": "蛋糕",
+  "tags": [
+    "常溫蛋糕",
+    "送禮"
+  ],
   "time": 70,
   "servings": 1,
   "servingsUnit": "條",
@@ -9,15 +12,47 @@
   "mold": "17 公分磅蛋糕模",
   "intro": "奶油香氣裡帶著清爽的檸檬味，放一天更好吃。",
   "ingredients": [
-    { "items": [
-      { "name": "無鹽奶油", "amount": 120, "unit": "公克", "note": "室溫放軟" },
-      { "name": "細砂糖", "amount": 100, "unit": "公克" },
-      { "name": "雞蛋", "amount": 2, "unit": "顆", "note": "室溫" },
-      { "name": "低筋麵粉", "amount": 120, "unit": "公克" },
-      { "name": "泡打粉", "amount": 3, "unit": "公克" },
-      { "name": "檸檬汁", "amount": 20, "unit": "公克" },
-      { "name": "檸檬皮屑", "amount": 1, "unit": "顆" }
-    ] }
+    {
+      "items": [
+        {
+          "name": "無鹽奶油",
+          "amount": 120,
+          "unit": "公克",
+          "note": "室溫放軟"
+        },
+        {
+          "name": "細砂糖",
+          "amount": 100,
+          "unit": "公克"
+        },
+        {
+          "name": "雞蛋",
+          "amount": 2,
+          "unit": "顆",
+          "note": "室溫"
+        },
+        {
+          "name": "低筋麵粉",
+          "amount": 120,
+          "unit": "公克"
+        },
+        {
+          "name": "泡打粉",
+          "amount": 3,
+          "unit": "公克"
+        },
+        {
+          "name": "檸檬汁",
+          "amount": 20,
+          "unit": "公克"
+        },
+        {
+          "name": "檸檬皮屑",
+          "amount": 1,
+          "unit": "顆"
+        }
+      ]
+    }
   ],
   "steps": [
     "烤模鋪好烘焙紙，烤箱預熱。",

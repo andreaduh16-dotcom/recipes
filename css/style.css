@@ -336,3 +336,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   .row.ing { padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
 }
 @media print { .fab { display: none !important; } }
+
+/* 細項（第二層分類） */
+.chips.subs { margin-top: 6px; }
+.chips.subs:empty { display: none; }
+.subs .chip, .subpick .chip { height: 38px; padding: 0 16px; font-size: 15px; background: transparent; }
+.subs .chip.on, .subpick .chip.on { background: var(--blue-soft); border-color: var(--blue-soft); color: #fff; }
+.subpick { margin-top: 10px; }
+.subpick:empty { display: none; }

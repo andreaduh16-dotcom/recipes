@@ -28,6 +28,8 @@ def walk(v):
 
 def main():
     cats = re.findall(r"'([^']+)'", re.search(r'categories:\s*\[(.*?)\]', (ROOT / 'data/site.js').read_text('utf-8'), re.S).group(1))
+    site = (ROOT / 'data/site.js').read_text('utf-8')
+    subs = {k: re.findall(r"'([^']+)'", v) for k, v in re.findall(r"'([^']+)':\s*\[(.*?)\]", re.search(r'subs:\s*\{(.*?)\}', site, re.S).group(1))}
     out, errors = [], []
     for f in sorted((ROOT / 'recipes').glob('*.json')):
         try:
@@ -46,6 +48,8 @@ def main():
                 err(f'缺少 {k}')
         if r.get('category') and r['category'] not in cats:
             err(f"分類「{r['category']}」不在 data/site.js 的 categories 裡")
+        if r.get('sub') and r['sub'] not in subs.get(r.get('category'), []):
+            err(f"細項「{r['sub']}」不在 data/site.js 的 subs 裡")
         for g in r.get('ingredients') or []:
             for it in g.get('items') or []:
                 if not it.get('name'):

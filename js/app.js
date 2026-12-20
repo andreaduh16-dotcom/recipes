@@ -7,7 +7,7 @@
   var TONES = ['#7d92a5', '#c4a29e', '#a0af9d', '#cdbb9f', '#a99bb0', '#c19a7e', '#8fa3a0', '#b3a8a0'];
   var FAV = '♥ 常做';
 
-  var state = { q: '', cat: '全部', scroll: 0 };
+  var state = { q: '', cat: '全部', sub: '', scroll: 0 };
   var favs = new Set(JSON.parse(localStorage.getItem('favs') || '[]'));
   var wakeLock = null;
   var wantAwake = false;
@@ -79,6 +79,7 @@
   function matches(r) {
     if (state.cat === FAV && !favs.has(r.id)) return false;
     if (state.cat !== '全部' && state.cat !== FAV && r.category !== state.cat) return false;
+    if (state.sub && r.sub !== state.sub) return false;
     var q = state.q.trim().toLowerCase();
     if (!q) return true;
     var hay = [r.title, r.category].concat(r.tags || []);
@@ -115,6 +116,13 @@
     document.getElementById('chips').innerHTML = ['全部', FAV].concat(used).map(function (c) {
       return '<button class="chip' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
     }).join('');
+    // 第二層：選到有細項的大類時才出現
+    var subs = ((SITE.subs || {})[state.cat] || []).filter(function (s) {
+      return RECIPES.some(function (r) { return r.category === state.cat && r.sub === s; });
+    });
+    document.getElementById('subs').innerHTML = !subs.length ? '' : [''].concat(subs).map(function (s) {
+      return '<button class="chip' + (s === state.sub ? ' on' : '') + '" data-sub="' + esc(s) + '">' + esc(s || '全部') + '</button>';
+    }).join('');
   }
 
   function home() {
@@ -125,7 +133,7 @@
       '<main class="wrap">' +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
       '<input id="q" type="search" placeholder="找菜名或食材，例如：奶油" autocomplete="off" value="' + esc(state.q) + '"></div>' +
-      '<div class="chips" id="chips"></div><div class="grid" id="grid"></div></main>' +
+      '<div class="chips" id="chips"></div><div class="chips subs" id="subs"></div><div class="grid" id="grid"></div></main>' +
       '<button class="fab" id="add">＋ 新增食譜</button>';
     drawChips();
     drawGrid();
@@ -160,7 +168,7 @@
       '<button class="back" id="back">‹ 全部食譜</button>' +
       '<span><button id="edit">編輯</button><button class="fav" id="fav"></button></span></div></div>' +
       '<main class="wrap">' +
-      '<div class="head"><div class="cat">' + esc(r.category) + '</div><h1>' + esc(r.title) + '</h1>' +
+      '<div class="head"><div class="cat">' + esc(r.category) + (r.sub ? ' · ' + esc(r.sub) : '') + '</div><h1>' + esc(r.title) + '</h1>' +
       (r.intro ? '<p class="intro">' + esc(r.intro) + '</p>' : '') +
       '<div class="facts">' +
       (r.time ? '<span class="fact">約 ' + esc(timeText(r.time)) + '</span>' : '') +
@@ -282,9 +290,17 @@
       location.hash = '#/new';
       return;
     }
+    var sub = e.target.closest('.chip[data-sub]');
+    if (sub) {
+      state.sub = sub.dataset.sub;
+      drawChips();
+      drawGrid();
+      return;
+    }
     var chip = e.target.closest('.chip[data-cat]');
     if (chip) {
       state.cat = chip.dataset.cat;
+      state.sub = '';
       drawChips();
       drawGrid();
     }

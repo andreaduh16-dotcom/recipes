@@ -168,6 +168,7 @@
     if (!token()) return gate();
     var r = orig || {};
     var cat = r.category || '';
+    var sub = r.sub || '';
     var photo = null;   // 新選的照片（data URL）
 
     var ings = '';
@@ -181,7 +182,7 @@
       '<div class="field"><span>分類</span><div class="pick" id="f-cat">' +
       SITE.categories.map(function (c) {
         return '<button type="button" class="chip' + (c === cat ? ' on' : '') + '" data-c="' + esc(c) + '">' + esc(c) + '</button>';
-      }).join('') + '</div></div>' +
+      }).join('') + '</div><div class="pick subpick" id="f-sub"></div></div>' +
       '<div class="field"><span>這個配方做出來的份量</span><div class="two">' +
       '<input id="f-serv" type="number" inputmode="numeric" min="1" placeholder="數量，例如：12" value="' + esc(r.servings) + '">' +
       '<input id="f-unit" placeholder="單位，例如：個、條、人份" value="' + esc(r.servingsUnit || (orig ? '人份' : '')) + '"></div></div>' +
@@ -203,10 +204,24 @@
       '<p class="error" id="err"></p><button class="primary" id="save">儲存</button>' +
       (orig ? '<button class="link danger" id="remove">刪除這道食譜</button>' : ''));
 
+    function drawSub() {
+      $('f-sub').innerHTML = ((SITE.subs || {})[cat] || []).map(function (s) {
+        return '<button type="button" class="chip' + (s === sub ? ' on' : '') + '" data-s="' + esc(s) + '">' + esc(s) + '</button>';
+      }).join('');
+    }
+    drawSub();
+    $('f-sub').onclick = function (e) {
+      var b = e.target.closest('.chip');
+      if (!b) return;
+      sub = sub === b.dataset.s ? '' : b.dataset.s;
+      drawSub();
+    };
     $('f-cat').onclick = function (e) {
       var b = e.target.closest('.chip');
       if (!b) return;
+      if (cat !== b.dataset.c) sub = '';
       cat = b.dataset.c;
+      drawSub();
       this.querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x === b); });
     };
     function add(listId, html) {
@@ -234,6 +249,7 @@
       function set(k, v) { if (v === '' || v == null || (Array.isArray(v) && !v.length)) delete out[k]; else out[k] = v; }
       set('title', $('f-title').value.trim());
       set('category', cat);
+      set('sub', sub);
       set('servings', parseInt($('f-serv').value, 10) || null);
       var unit = $('f-unit').value.trim();
       set('servingsUnit', unit === '人份' ? '' : unit);
