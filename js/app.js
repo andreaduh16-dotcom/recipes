@@ -1,0 +1,257 @@
+(function () {
+  'use strict';
+
+  var SITE = window.SITE;
+  var RECIPES = window.RECIPES;
+  var app = document.getElementById('app');
+  var TONES = ['#7d92a5', '#c4a29e', '#a0af9d', '#cdbb9f', '#a99bb0', '#c19a7e', '#8fa3a0', '#b3a8a0'];
+  var FAV = '♥ 常做';
+
+  var state = { q: '', cat: '全部', scroll: 0 };
+  var favs = new Set(JSON.parse(localStorage.getItem('favs') || '[]'));
+  var wakeLock = null;
+  var wantAwake = false;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function tone(cat) {
+    var i = SITE.categories.indexOf(cat);
+    return TONES[(i < 0 ? TONES.length - 1 : i) % TONES.length];
+  }
+
+  function timeText(min) {
+    if (!min) return '';
+    if (min < 60) return min + ' 分鐘';
+    var h = Math.floor(min / 60), m = min % 60;
+    return h + ' 小時' + (m ? ' ' + m + ' 分' : '');
+  }
+
+  // 份量換算後的數字：常見分數用 ½ ¼ 表示，其餘取一位小數
+  function num(n) {
+    if (n >= 20) return String(Math.round(n));
+    var whole = Math.floor(n + 1e-9), frac = n - whole;
+    var table = [[0, ''], [0.25, '¼'], [1 / 3, '⅓'], [0.5, '½'], [2 / 3, '⅔'], [0.75, '¾'], [1, '+']];
+    for (var i = 0; i < table.length; i++) {
+      if (Math.abs(frac - table[i][0]) < 0.04) {
+        if (table[i][1] === '+') return String(whole + 1);
+        if (!table[i][1]) return String(whole);
+        return (whole ? whole : '') + table[i][1];
+      }
+    }
+    return String(Math.round(n * 10) / 10);
+  }
+
+  function amount(item, factor) {
+    if (typeof item.amount !== 'number') return esc(item.amount || '');
+    return num(item.amount * factor) + (item.unit ? ' ' + esc(item.unit) : '');
+  }
+
+  /* ---------- 首頁 ---------- */
+
+  function matches(r) {
+    if (state.cat === FAV && !favs.has(r.id)) return false;
+    if (state.cat !== '全部' && state.cat !== FAV && r.category !== state.cat) return false;
+    var q = state.q.trim().toLowerCase();
+    if (!q) return true;
+    var hay = [r.title, r.category].concat(r.tags || []);
+    (r.ingredients || []).forEach(function (g) {
+      g.items.forEach(function (it) { hay.push(it.name); });
+    });
+    return hay.join(' ').toLowerCase().indexOf(q) >= 0;
+  }
+
+  function cardHTML(r) {
+    var meta = [timeText(r.time), r.servings ? r.servings + ' ' + (r.servingsUnit || '人份') : '']
+      .filter(Boolean).join(' · ');
+    return '<button class="card" data-id="' + esc(r.id) + '">' +
+      '<div class="cover" style="--tone:' + tone(r.category) + '">' +
+      (r.image ? '<img src="' + esc(r.image) + '" alt="" loading="lazy">' : esc(r.title.charAt(0))) +
+      (favs.has(r.id) ? '<span class="heart">♥</span>' : '') +
+      '</div><div class="card-body"><h2>' + esc(r.title) + '</h2>' +
+      '<div class="meta">' + esc(meta) + '</div></div></button>';
+  }
+
+  function drawGrid() {
+    var list = RECIPES.filter(matches);
+    document.getElementById('grid').innerHTML = list.length
+      ? list.map(cardHTML).join('')
+      : '<div class="empty">' + (state.cat === FAV && !state.q
+        ? '還沒有標記常做的菜。<br>打開食譜，點右上角的「♡ 常做」就會出現在這裡。'
+        : '找不到符合的食譜，換個關鍵字試試。') + '</div>';
+  }
+
+  function drawChips() {
+    var used = SITE.categories.filter(function (c) {
+      return RECIPES.some(function (r) { return r.category === c; });
+    });
+    document.getElementById('chips').innerHTML = ['全部', FAV].concat(used).map(function (c) {
+      return '<button class="chip' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+    }).join('');
+  }
+
+  function home() {
+    document.title = SITE.name;
+    app.innerHTML =
+      '<header class="hero"><div class="wrap"><h1>' + esc(SITE.name) + '</h1>' +
+      '<p>' + esc(SITE.subtitle) + ' · 共 ' + RECIPES.length + ' 道</p></div></header>' +
+      '<main class="wrap">' +
+      '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
+      '<input id="q" type="search" placeholder="找菜名或食材，例如：雞肉" autocomplete="off" value="' + esc(state.q) + '"></div>' +
+      '<div class="chips" id="chips"></div><div class="grid" id="grid"></div></main>';
+    drawChips();
+    drawGrid();
+    document.getElementById('q').addEventListener('input', function (e) {
+      state.q = e.target.value;
+      drawGrid();
+    });
+    window.scrollTo(0, state.scroll);
+  }
+
+  /* ---------- 食譜頁 ---------- */
+
+  function ingredientsHTML(r, servings) {
+    var factor = r.servings ? servings / r.servings : 1;
+    return r.ingredients.map(function (g) {
+      return (g.group ? '<div class="group">' + esc(g.group) + '</div>' : '') +
+        '<ul class="ings">' + g.items.map(function (it) {
+          return '<li><span class="box">✓</span><span class="name">' + esc(it.name) +
+            (it.note ? '<span class="note">' + esc(it.note) + '</span>' : '') +
+            '</span><span class="amt">' + amount(it, factor) + '</span></li>';
+        }).join('') + '</ul>';
+    }).join('');
+  }
+
+  function recipe(r) {
+    var servings = r.servings;
+    var unit = r.servingsUnit || '人份';
+    document.title = r.title + '｜' + SITE.name;
+
+    app.innerHTML =
+      '<div class="bar"><div class="wrap">' +
+      '<button class="back" id="back">‹ 全部食譜</button>' +
+      '<button class="fav" id="fav"></button></div></div>' +
+      '<main class="wrap">' +
+      '<div class="head"><div class="cat">' + esc(r.category) + '</div><h1>' + esc(r.title) + '</h1>' +
+      (r.intro ? '<p class="intro">' + esc(r.intro) + '</p>' : '') +
+      '<div class="facts">' +
+      (r.time ? '<span class="fact">約 ' + esc(timeText(r.time)) + '</span>' : '') +
+      (r.tags || []).map(function (t) { return '<span class="fact">' + esc(t) + '</span>'; }).join('') +
+      '</div>' +
+      (r.image ? '<div class="photo"><img src="' + esc(r.image) + '" alt="' + esc(r.title) + '"></div>' : '') +
+      '</div>' +
+      '<div class="cols"><section class="panel">' +
+      '<div class="panel-head"><h3>食材</h3>' +
+      (r.servings ? '<div class="stepper"><button id="minus" aria-label="減少份量">−</button>' +
+        '<span><b id="sv"></b> ' + esc(unit) + '</span><button id="plus" aria-label="增加份量">+</button></div>' : '') +
+      '</div><div id="ings"></div></section>' +
+      '<div><section class="panel"><div class="panel-head"><h3>作法</h3></div><ol class="steps" id="steps">' +
+      r.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></section>' +
+      (r.tips && r.tips.length ? '<section class="panel"><div class="panel-head"><h3>小叮嚀</h3></div><ul class="tips">' +
+        r.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></section>' : '') +
+      (r.source ? '<section class="panel origin"><div class="panel-head"><h3>原稿</h3></div>' +
+        '<p>媽媽原本的筆記，點一下可以放大。</p><a href="' + esc(r.source) + '" target="_blank" rel="noopener">' +
+        '<img src="' + esc(r.source) + '" alt="食譜原稿" loading="lazy"></a></section>' : '') +
+      ('wakeLock' in navigator ? '<button class="awake" id="awake"><span>煮菜時螢幕不要熄滅' +
+        '<small>打開後，手機放在旁邊也不會自動鎖定</small></span><span class="switch"></span></button>' : '') +
+      '</div></div></main>';
+
+    function drawIngs() {
+      document.getElementById('ings').innerHTML = ingredientsHTML(r, servings);
+      if (r.servings) {
+        document.getElementById('sv').textContent = servings;
+        document.getElementById('minus').disabled = servings <= 1;
+      }
+    }
+    function drawFav() {
+      var b = document.getElementById('fav');
+      var on = favs.has(r.id);
+      b.textContent = on ? '♥ 常做' : '♡ 常做';
+      b.classList.toggle('on', on);
+    }
+    drawIngs();
+    drawFav();
+
+    document.getElementById('back').onclick = function () { location.hash = '#/'; };
+    document.getElementById('fav').onclick = function () {
+      if (favs.has(r.id)) favs.delete(r.id); else favs.add(r.id);
+      localStorage.setItem('favs', JSON.stringify(Array.from(favs)));
+      drawFav();
+    };
+    if (r.servings) {
+      document.getElementById('minus').onclick = function () { if (servings > 1) { servings--; drawIngs(); } };
+      document.getElementById('plus').onclick = function () { servings++; drawIngs(); };
+    }
+    document.getElementById('ings').onclick = function (e) {
+      var li = e.target.closest('li');
+      if (li) li.classList.toggle('done');
+    };
+    document.getElementById('steps').onclick = function (e) {
+      var li = e.target.closest('li');
+      if (!li) return;
+      var was = li.classList.contains('now');
+      this.querySelectorAll('.now').forEach(function (x) { x.classList.remove('now'); });
+      if (!was) li.classList.add('now');
+    };
+    var awake = document.getElementById('awake');
+    if (awake) {
+      awake.onclick = function () {
+        wantAwake = !wantAwake;
+        awake.classList.toggle('on', wantAwake);
+        setAwake();
+      };
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function setAwake() {
+    if (!('wakeLock' in navigator)) return;
+    if (wantAwake && !wakeLock) {
+      navigator.wakeLock.request('screen').then(function (l) {
+        wakeLock = l;
+        l.addEventListener('release', function () { wakeLock = null; });
+      }).catch(function () {});
+    } else if (!wantAwake && wakeLock) {
+      wakeLock.release();
+      wakeLock = null;
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') setAwake();
+  });
+
+  /* ---------- 路由 ---------- */
+
+  function route() {
+    var m = location.hash.match(/^#\/r\/(.+)$/);
+    var r = m && RECIPES.find(function (x) { return x.id === decodeURIComponent(m[1]); });
+    if (r) {
+      recipe(r);
+    } else {
+      wantAwake = false;
+      setAwake();
+      home();
+    }
+  }
+
+  app.addEventListener('click', function (e) {
+    var card = e.target.closest('.card');
+    if (card) {
+      state.scroll = window.scrollY;
+      location.hash = '#/r/' + encodeURIComponent(card.dataset.id);
+      return;
+    }
+    var chip = e.target.closest('.chip');
+    if (chip) {
+      state.cat = chip.dataset.cat;
+      drawChips();
+      drawGrid();
+    }
+  });
+
+  window.addEventListener('hashchange', route);
+  route();
+})();
