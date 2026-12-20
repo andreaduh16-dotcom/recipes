@@ -230,7 +230,7 @@
     app.innerHTML =
       '<div class="bar"><div class="wrap">' +
       '<button class="back" id="back">‹ 全部食譜</button>' +
-      '<span><button id="edit">編輯</button><button class="fav" id="fav"></button></span></div></div>' +
+      '<span><button id="print">列印</button><button id="edit">編輯</button><button class="fav" id="fav"></button></span></div></div>' +
       '<main class="wrap">' +
       '<div class="head" style="--tone:' + tone(r.category) + '" data-glyph="' + esc(r.title.charAt(0)) + '"><div class="cat">' + esc(r.category) + (r.sub ? ' · ' + esc(r.sub) : '') + '</div><h1>' + esc(r.title) + '</h1>' +
       (r.intro ? '<p class="intro">' + esc(r.intro) + '</p>' : '') +
@@ -253,16 +253,17 @@
       (r.steps && r.steps.length ? '' : '<p class="blank">還沒填作法。</p>') + '</section>' +
       (r.tips && r.tips.length ? '<section class="panel"><div class="panel-head"><h3>小叮嚀</h3></div><ul class="tips">' +
         r.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></section>' : '') +
-      '<section class="panel"><div class="panel-head"><h3>做過的筆記</h3></div>' +
+      '<section class="panel" id="notes-panel"><div class="panel-head"><h3>做過的筆記</h3></div>' +
       '<ul class="notes" id="notes"></ul>' +
       '<div class="note-new"><textarea id="note" rows="2" placeholder="做完記一筆，例如：這次烤 170 度太焦，下次改 160 度"></textarea>' +
       '<p class="error" id="note-err"></p><button class="primary" id="note-add">記一筆</button></div></section>' +
       (r.source ? '<section class="panel origin"><div class="panel-head"><h3>原稿</h3></div>' +
         '<p>媽媽原本的筆記，點一下可以放大。</p><a href="' + esc(r.source) + '" target="_blank" rel="noopener">' +
         '<img src="' + esc(r.source) + '" alt="食譜原稿" loading="lazy"></a></section>' : '') +
+      '<button class="awake" id="print2"><span>列印這道食譜<small>在列印畫面選「儲存為 PDF」就能匯出檔案</small></span><span class="go">›</span></button>' +
       ('wakeLock' in navigator ? '<button class="awake" id="awake"><span>煮菜時螢幕不要熄滅' +
         '<small>打開後，手機放在旁邊也不會自動鎖定</small></span><span class="switch"></span></button>' : '') +
-      '</div></div></main>';
+      '</div></div><p class="print-foot">' + esc(SITE.name) + '</p></main>';
 
     function drawIngs() {
       document.getElementById('ings').innerHTML = ingredientsHTML(r, servings);
@@ -282,6 +283,7 @@
 
     document.getElementById('back').onclick = function () { location.hash = '#/'; };
     document.getElementById('edit').onclick = function () { location.hash = '#/edit/' + encodeURIComponent(r.id); };
+    document.getElementById('print').onclick = document.getElementById('print2').onclick = function () { window.print(); };
     if (r.draft) document.getElementById('fill').onclick = document.getElementById('edit').onclick;
     document.getElementById('fav').onclick = function () {
       if (favs.has(r.id)) favs.delete(r.id); else favs.add(r.id);
@@ -311,6 +313,7 @@
         return '<li data-i="' + i + '"><div><span class="when">' + esc(String(n.date).replace(/-/g, '/')) + '</span>' +
           esc(n.text) + '</div><button class="del" aria-label="刪除這則筆記">×</button></li>';
       }).reverse().join('');
+      document.getElementById('notes-panel').classList.toggle('no-notes', !(r.notes && r.notes.length));
     }
     drawNotes();
     function noteSave(btn, change, message, done) {
