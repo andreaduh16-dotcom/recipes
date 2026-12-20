@@ -6,6 +6,7 @@
 
 使用者會給手寫照片或截圖。**不需要讀其他檔案**，照下面做：
 
+0. 先 `git pull --rebase`（家人會從網站上直接新增食譜，遠端常有新 commit）。
 1. 辨識圖片，在 `recipes/` 新增一個檔 `<英文小寫-連字號>.json`（檔名就是 id）。
 2. 執行 `python3 tools/build.py`（自動整理全形標點、檢查格式、打包成 `data/recipes.js`）。有錯會印出來，修到顯示 OK。
 3. `git add -A && git commit -m "新增：菜名" && git push`。push 後約一分鐘上線。
@@ -17,11 +18,13 @@
 ```json
 {
   "title": "紅豆湯",
-  "category": "甜點",
+  "category": "西點",
   "tags": ["甜湯", "電鍋"],
   "time": 120,
   "servings": 6,
   "servingsUnit": "碗",
+  "oven": "170°C 烤 40 分鐘",
+  "mold": "6 吋圓模",
   "intro": "一句話介紹。",
   "ingredients": [
     { "items": [
@@ -40,9 +43,10 @@
 ```
 
 - 必填：`title`、`category`、`ingredients`、`steps`。其餘沒有就整個省略，不要填空字串。
-- `category` 只能用：肉類、海鮮、蔬菜、蛋與豆腐、湯品、飯麵主食、甜點、其他（要加分類改 `data/site.js`）。
+- `category` 只能用：中式點心、麵包、西點、冰淇淋、家常菜、其他（要加分類改 `data/site.js`）。
 - `amount`：能換算的寫**數字**（半匙寫 `0.5`，1/3 寫 `0.33`），網站會依人數自動換算；「適量、少許」寫字串且不寫 `unit`。
-- `time` 是總分鐘數；`servings` 是數字，單位不是「人份」才寫 `servingsUnit`。
+- `time` 是總分鐘數（含發酵、冷藏）；`servings` 是這個配方做出的數量，單位不是「人份」才寫 `servingsUnit`（個、條、球…）。
+- `oven`（烤溫與時間）、`mold`（模具）是烘焙用的選填文字。烘焙食材盡量用公克。
 - `source` 是媽媽的原稿照片（會顯示在食譜頁「原稿」區），`image` 是成品照。圖片先縮到長邊 1600 以內：`sips -Z 1600 檔案 --out images/original/<id>.jpg`。
 
 ### 辨識原則
@@ -55,5 +59,6 @@
 ## 其他
 
 - `data/recipes.js` 是自動產生的，不要手改、不要讀。
+- 網站上的「＋ 新增食譜／編輯」會用 GitHub API 直接 commit（`js/editor.js` 表單、`js/github.js` 存檔），檔名是 `recipes/r-xxxx.json`，格式同上。`data/key.json` 是用家人密碼加密過的存檔金鑰，不要動、不要刪。
 - 改外觀：`css/style.css`（顏色變數在最上面）；改功能：`js/app.js`；網站名稱：`data/site.js`。
 - 本機預覽：`python3 -m http.server 8765` 後開 http://localhost:8765 。

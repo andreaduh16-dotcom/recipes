@@ -2,5 +2,6 @@
 window.SITE = {
   name: '媽媽的食譜',
   subtitle: '我們家的味道',
-  categories: ['肉類', '海鮮', '蔬菜', '蛋與豆腐', '湯品', '飯麵主食', '甜點', '其他']
+  repo: 'andreaduh16-dotcom/recipes',
+  categories: ['中式點心', '麵包', '西點', '冰淇淋', '家常菜', '其他']
 };

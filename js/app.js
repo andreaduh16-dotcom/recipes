@@ -12,6 +12,30 @@
   var wakeLock = null;
   var wantAwake = false;
 
+  // 剛存檔的變更要等約一分鐘網站才會更新，這段時間先用本機記下的版本
+  function upsert(id, r) {
+    var i = RECIPES.findIndex(function (x) { return x.id === id; });
+    if (i >= 0) RECIPES.splice(i, 1);
+    if (r) RECIPES.push(r);
+    window.GH.sort(RECIPES, SITE.categories);
+  }
+  function pending() { return JSON.parse(localStorage.getItem('pending') || '{}'); }
+  function saved(id, r) {
+    var p = pending();
+    p[id] = { t: Date.now(), r: r };
+    localStorage.setItem('pending', JSON.stringify(p));
+    upsert(id, r);
+  }
+  (function () {
+    var p = pending(), keep = {};
+    Object.keys(p).forEach(function (id) {
+      if (Date.now() - p[id].t > 10 * 60000) return;
+      keep[id] = p[id];
+      upsert(id, p[id].r);
+    });
+    localStorage.setItem('pending', JSON.stringify(keep));
+  })();
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -69,7 +93,7 @@
       .filter(Boolean).join(' · ');
     return '<button class="card" data-id="' + esc(r.id) + '">' +
       '<div class="cover" style="--tone:' + tone(r.category) + '">' +
-      (r.image ? '<img src="' + esc(r.image) + '" alt="" loading="lazy">' : esc(r.title.charAt(0))) +
+      (r.image ? '<img src="' + esc(r.image) + '" alt="" loading="lazy" onerror="this.remove()">' : esc(r.title.charAt(0))) +
       (favs.has(r.id) ? '<span class="heart">♥</span>' : '') +
       '</div><div class="card-body"><h2>' + esc(r.title) + '</h2>' +
       '<div class="meta">' + esc(meta) + '</div></div></button>';
@@ -100,8 +124,9 @@
       '<p>' + esc(SITE.subtitle) + ' · 共 ' + RECIPES.length + ' 道</p></div></header>' +
       '<main class="wrap">' +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
-      '<input id="q" type="search" placeholder="找菜名或食材，例如：雞肉" autocomplete="off" value="' + esc(state.q) + '"></div>' +
-      '<div class="chips" id="chips"></div><div class="grid" id="grid"></div></main>';
+      '<input id="q" type="search" placeholder="找菜名或食材，例如：奶油" autocomplete="off" value="' + esc(state.q) + '"></div>' +
+      '<div class="chips" id="chips"></div><div class="grid" id="grid"></div></main>' +
+      '<button class="fab" id="add">＋ 新增食譜</button>';
     drawChips();
     drawGrid();
     document.getElementById('q').addEventListener('input', function (e) {
@@ -133,15 +158,17 @@
     app.innerHTML =
       '<div class="bar"><div class="wrap">' +
       '<button class="back" id="back">‹ 全部食譜</button>' +
-      '<button class="fav" id="fav"></button></div></div>' +
+      '<span><button id="edit">編輯</button><button class="fav" id="fav"></button></span></div></div>' +
       '<main class="wrap">' +
       '<div class="head"><div class="cat">' + esc(r.category) + '</div><h1>' + esc(r.title) + '</h1>' +
       (r.intro ? '<p class="intro">' + esc(r.intro) + '</p>' : '') +
       '<div class="facts">' +
       (r.time ? '<span class="fact">約 ' + esc(timeText(r.time)) + '</span>' : '') +
+      (r.oven ? '<span class="fact">烤溫 ' + esc(r.oven) + '</span>' : '') +
+      (r.mold ? '<span class="fact">模具 ' + esc(r.mold) + '</span>' : '') +
       (r.tags || []).map(function (t) { return '<span class="fact">' + esc(t) + '</span>'; }).join('') +
       '</div>' +
-      (r.image ? '<div class="photo"><img src="' + esc(r.image) + '" alt="' + esc(r.title) + '"></div>' : '') +
+      (r.image ? '<div class="photo"><img src="' + esc(r.image) + '" alt="' + esc(r.title) + '" onerror="this.parentNode.remove()"></div>' : '') +
       '</div>' +
       '<div class="cols"><section class="panel">' +
       '<div class="panel-head"><h3>食材</h3>' +
@@ -176,6 +203,7 @@
     drawFav();
 
     document.getElementById('back').onclick = function () { location.hash = '#/'; };
+    document.getElementById('edit').onclick = function () { location.hash = '#/edit/' + encodeURIComponent(r.id); };
     document.getElementById('fav').onclick = function () {
       if (favs.has(r.id)) favs.delete(r.id); else favs.add(r.id);
       localStorage.setItem('favs', JSON.stringify(Array.from(favs)));
@@ -226,6 +254,11 @@
   /* ---------- 路由 ---------- */
 
   function route() {
+    var e = location.hash.match(/^#\/(new|edit\/(.+))$/);
+    if (e) {
+      var target = e[2] && RECIPES.find(function (x) { return x.id === decodeURIComponent(e[2]); });
+      if (e[1] === 'new' || target) return window.Editor.open(target || null);
+    }
     var m = location.hash.match(/^#\/r\/(.+)$/);
     var r = m && RECIPES.find(function (x) { return x.id === decodeURIComponent(m[1]); });
     if (r) {
@@ -244,7 +277,12 @@
       location.hash = '#/r/' + encodeURIComponent(card.dataset.id);
       return;
     }
-    var chip = e.target.closest('.chip');
+    if (e.target.closest('.fab')) {
+      state.scroll = window.scrollY;
+      location.hash = '#/new';
+      return;
+    }
+    var chip = e.target.closest('.chip[data-cat]');
     if (chip) {
       state.cat = chip.dataset.cat;
       drawChips();
@@ -252,6 +290,7 @@
     }
   });
 
+  window.App = { esc: esc, route: route, saved: saved };
   window.addEventListener('hashchange', route);
   route();
 })();
