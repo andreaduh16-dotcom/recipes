@@ -493,3 +493,20 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .w-tag { height: 32px; padding: 0 12px; border-radius: 16px; background: var(--blue-mist); color: var(--blue-deep); font-size: 14px; }
 .w-tag.todo { background: transparent; border: 1px dashed var(--clay); color: #a07657; }
 .w-picker { margin-top: 10px; }
+
+/* 待編輯的空白食譜 */
+.draft { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 9px; border: 1px dashed var(--clay); color: #a07657; font-size: 12px; letter-spacing: .04em; }
+.draft-note {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  margin-top: 16px; padding: 14px 18px; border-radius: var(--radius); background: #efe8dc; color: #6f634f;
+}
+.draft-note b { white-space: nowrap; color: #a07657; }
+.draft-note span { flex: 1; font-size: 16px; line-height: 1.5; }
+.draft-note i { font-style: normal; font-size: 22px; }
+.blank { margin: 6px 0 10px; color: var(--muted); }
+.hint.small { font-size: 15px; margin: 0 0 4px; }
+
+/* 分類卡共十格：電腦一排、平板五欄、手機四欄 */
+.tiles { grid-template-columns: repeat(10, 1fr); }
+@media (max-width: 1000px) { .tiles { grid-template-columns: repeat(5, 1fr); } }
+@media (max-width: 560px) { .tiles { grid-template-columns: repeat(4, 1fr); } }

@@ -43,7 +43,7 @@ def main():
         err = lambda msg: errors.append(f'{f.name}: {msg}')
         if not re.fullmatch(r'[a-z0-9-]+', f.stem):
             err('檔名只能用小寫英文、數字、連字號')
-        for k in ('title', 'category', 'ingredients', 'steps'):
+        for k in ('title', 'category') if r.get('draft') else ('title', 'category', 'ingredients', 'steps'):
             if not r.get(k):
                 err(f'缺少 {k}')
         if r.get('category') and r['category'] not in cats:

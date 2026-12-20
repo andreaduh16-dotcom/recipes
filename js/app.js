@@ -4,7 +4,7 @@
   var SITE = window.SITE;
   var RECIPES = window.RECIPES;
   var app = document.getElementById('app');
-  var TONES = ['#7d92a5', '#c4a29e', '#a0af9d', '#cdbb9f', '#a99bb0', '#c19a7e', '#8fa3a0', '#b3a8a0'];
+  var TONES = ['#7d92a5', '#c4a29e', '#a0af9d', '#cdbb9f', '#a99bb0', '#c19a7e', '#8fa3a0', '#b3a8a0', '#b7b09a'];
   var FAV = '♥ 常做';
 
   var state = { q: '', cat: '全部', sub: '', scroll: 0 };
@@ -76,7 +76,7 @@
 
   /* ---------- 首頁 ---------- */
 
-  var GLYPH = { '全部': '全', '中式點心': '點', '中式料理': '菜', '西式料理': '洋', '麵包': '麵', '蛋糕': '糕', '西點': '西', '冰淇淋': '冰', '其他': '他' };
+  var GLYPH = { '全部': '全', '中式點心': '點', '中式餅類': '餅', '中式料理': '菜', '西式料理': '洋', '麵包': '麵', '蛋糕': '糕', '西點': '西', '冰淇淋': '冰', '其他': '他' };
 
   function searching() { return !!state.q.trim(); }
 
@@ -106,14 +106,16 @@
 
   function cardHTML(r) {
     return '<button class="card" data-id="' + esc(r.id) + '">' + coverHTML(r) +
-      '<div class="card-body"><div class="kind">' + esc(r.category) + (r.sub ? ' · ' + esc(r.sub) : '') + '</div>' +
+      '<div class="card-body"><div class="kind">' + esc(r.category) + (r.sub ? ' · ' + esc(r.sub) : '') +
+      (r.draft ? '<span class="draft">待編輯</span>' : '') + '</div>' +
       '<h2>' + esc(r.title) + '</h2><div class="meta">' + esc(metaText(r)) + '</div></div></button>';
   }
 
   // 每天固定推薦一道
   function featureHTML() {
-    if (!RECIPES.length) return '';
-    var r = RECIPES[Math.floor(Date.now() / 86400000) % RECIPES.length];
+    var ready = RECIPES.filter(function (x) { return !x.draft; });
+    if (!ready.length) return '';
+    var r = ready[Math.floor(Date.now() / 86400000) % ready.length];
     return '<button class="card feature" data-id="' + esc(r.id) + '">' + coverHTML(r) +
       '<div class="card-body"><span class="label">今日推薦</span><h2>' + esc(r.title) + '</h2>' +
       (r.intro ? '<p>' + esc(r.intro) + '</p>' : '') +
@@ -209,6 +211,7 @@
 
   function ingredientsHTML(r, servings) {
     var factor = r.servings ? servings / r.servings : 1;
+    if (!r.ingredients || !r.ingredients.length) return '<p class="blank">還沒填食材。</p>';
     return r.ingredients.map(function (g) {
       return (g.group ? '<div class="group">' + esc(g.group) + '</div>' : '') +
         '<ul class="ings">' + g.items.map(function (it) {
@@ -239,13 +242,15 @@
       '</div>' +
       (r.image ? '<div class="photo"><img src="' + esc(r.image) + '" alt="' + esc(r.title) + '" onerror="this.parentNode.remove()"></div>' : '') +
       '</div>' +
+      (r.draft ? '<button class="draft-note" id="fill"><b>待編輯</b><span>這道食譜還沒填完，點這裡補上內容</span><i>›</i></button>' : '') +
       '<div class="cols"><section class="panel">' +
       '<div class="panel-head"><h3>食材</h3>' +
       (r.servings ? '<div class="stepper"><button id="minus" aria-label="減少份量">−</button>' +
         '<span><b id="sv"></b> ' + esc(unit) + '</span><button id="plus" aria-label="增加份量">+</button></div>' : '') +
       '</div><div id="ings"></div></section>' +
       '<div><section class="panel"><div class="panel-head"><h3>作法</h3></div><ol class="steps" id="steps">' +
-      r.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></section>' +
+      (r.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+      (r.steps && r.steps.length ? '' : '<p class="blank">還沒填作法。</p>') + '</section>' +
       (r.tips && r.tips.length ? '<section class="panel"><div class="panel-head"><h3>小叮嚀</h3></div><ul class="tips">' +
         r.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></section>' : '') +
       '<section class="panel"><div class="panel-head"><h3>做過的筆記</h3></div>' +
@@ -277,6 +282,7 @@
 
     document.getElementById('back').onclick = function () { location.hash = '#/'; };
     document.getElementById('edit').onclick = function () { location.hash = '#/edit/' + encodeURIComponent(r.id); };
+    if (r.draft) document.getElementById('fill').onclick = document.getElementById('edit').onclick;
     document.getElementById('fav').onclick = function () {
       if (favs.has(r.id)) favs.delete(r.id); else favs.add(r.id);
       localStorage.setItem('favs', JSON.stringify(Array.from(favs)));

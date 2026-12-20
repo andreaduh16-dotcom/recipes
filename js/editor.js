@@ -208,6 +208,7 @@
       '<div class="adds"><button type="button" class="ghost" id="add-step">＋ 加一個步驟</button></div></div>' +
       '<label class="field"><span>小叮嚀<em>可不填，一行寫一點</em></span><textarea id="f-tips" rows="3">' + esc((r.tips || []).join('\n')) + '</textarea></label>' +
       '<label class="field"><span>標籤<em>可不填，用空格分開</em></span><input id="f-tags" placeholder="例如：家常 電鍋" value="' + esc((r.tags || []).join(' ')) + '"></label>' +
+      '<p class="hint small">只填菜名和分類也可以先存，會標成「待編輯」，之後再補。</p>' +
       '<p class="error" id="err"></p><button class="primary" id="save">儲存</button>' +
       (orig ? '<button class="link danger" id="remove">刪除這道食譜</button>' : ''));
 
@@ -289,8 +290,8 @@
 
       if (!out.title) return '請填菜名。';
       if (!out.category) return '請選一個分類。';
-      if (!out.ingredients) return '請至少填一項食材。';
-      if (!out.steps) return '請至少填一個步驟。';
+      // 食材或作法還沒填就先存成「待編輯」，之後再補
+      if (!out.ingredients || !out.steps) out.draft = true; else delete out.draft;
       return out;
     }
 
