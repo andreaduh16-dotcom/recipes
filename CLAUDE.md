@@ -61,5 +61,6 @@
 
 - `data/recipes.js` 是自動產生的，不要手改、不要讀。
 - 網站上的「＋ 新增食譜／編輯」會用 GitHub API 直接 commit（`js/editor.js` 表單、`js/github.js` 存檔），檔名是 `recipes/r-xxxx.json`，格式同上。`data/key.json` 是用家人密碼加密過的存檔金鑰，不要動、不要刪。
+- `data/wishes.js` 是家人在網站上存的「想做清單」（文字、連結、截圖 `images/wish/`），由網站寫入，不要手改。使用者說「把想做清單的某一則做成食譜」時才讀它。
 - 改外觀：`css/style.css`（顏色變數在最上面）；改功能：`js/app.js`；網站名稱：`data/site.js`。
 - 本機預覽：`python3 -m http.server 8765` 後開 http://localhost:8765 。

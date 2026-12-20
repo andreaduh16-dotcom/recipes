@@ -447,3 +447,30 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .head > * { position: relative; z-index: 1; }
 @media (max-width: 560px) { .head { padding: 20px 18px; } .head::after { font-size: 150px; } }
+
+/* 想做清單 */
+.wish-strip {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  margin-top: 18px; padding: 14px 18px; border-radius: var(--radius);
+  background: #efe8dc; color: var(--blue-deep);
+}
+.wish-strip:active { background: #e6dccb; }
+.wish-strip b { font-family: var(--serif); font-size: 20px; white-space: nowrap; }
+.wish-strip span { flex: 1; color: #8a7d68; font-size: 15px; line-height: 1.4; }
+.wish-strip i { font-style: normal; white-space: nowrap; font-size: 16px; }
+.wish .panel { padding: 18px; }
+.wish .panel .primary { margin-bottom: 4px; }
+.wish .adds { margin-top: 10px; }
+.wishes { list-style: none; margin: 22px 0 0; padding: 0; }
+.wishes li:not(.empty) {
+  display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; padding: 14px;
+  background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.wishes img { display: block; width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
+.w-body { flex: 1; min-width: 0; }
+.w-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.w-text a { word-break: break-all; }
+.wishes .when { color: var(--blue-soft); font-size: 14px; }
+.wishes .del { flex: none; width: 40px; height: 40px; border-radius: 50%; color: var(--muted); font-size: 22px; }
+.wishes .del:active { background: var(--line); }
+.wishes .empty { padding: 40px 0; }

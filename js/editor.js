@@ -385,5 +385,32 @@
     return out;
   }
 
-  window.Editor = { saveNotes: saveNotes, open: open, parseAmount: parseAmount, amountText: amountText, seal: seal, unseal: unseal };
+  /* ---------- 想做清單 ---------- */
+
+  // change(list) 回傳 { list, files }；files 是要一起新增或移除的截圖
+  async function saveWishes(change, message) {
+    if (!token()) {
+      cancelTo = window.App.route;
+      gate();
+      return null;
+    }
+    var out;
+    try {
+      await window.GH.make(SITE.repo, token()).commit(message, async function (read) {
+        var text = await read('data/wishes.js');
+        var res = change(JSON.parse(text.slice(text.indexOf('window.WISHES = ') + 16).trim().replace(/;$/, '')));
+        out = res.list;
+        return res.files.concat([{
+          path: 'data/wishes.js',
+          text: '// 想做清單：由網站自動寫入，請勿手改\nwindow.WISHES = ' + JSON.stringify(out, null, 1) + ';\n'
+        }]);
+      });
+    } catch (e) {
+      if (e.status === 401) localStorage.removeItem(TOKEN);
+      throw e;
+    }
+    return out;
+  }
+
+  window.Editor = { saveWishes: saveWishes, shrink: shrink, saveNotes: saveNotes, open: open, parseAmount: parseAmount, amountText: amountText, seal: seal, unseal: unseal };
 })();

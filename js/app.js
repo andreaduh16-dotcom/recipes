@@ -192,6 +192,7 @@
       '<main class="wrap">' +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
       '<input id="q" type="search" placeholder="找菜名或食材，例如：奶油" autocomplete="off" value="' + esc(state.q) + '"></div>' +
+      '<button class="wish-strip"><b>想做清單</b><span>先存連結或截圖，之後再做</span><i>' + wishes().length + ' 則 ›</i></button>' +
       '<div id="chips"></div><div id="grid" class="list"></div></main>' +
       '<button class="fab" id="add">＋ 新增食譜</button>';
     drawChips();
@@ -363,6 +364,109 @@
     if (document.visibilityState === 'visible') setAwake();
   });
 
+  /* ---------- 想做清單 ---------- */
+
+  var wishImg = {};   // 剛上傳、網站還沒更新的截圖先用本機的版本顯示
+  (function () {
+    var c = JSON.parse(localStorage.getItem('wishes') || 'null');
+    if (c && Date.now() - c.t < 10 * 60000) window.WISHES = c.list;
+    else localStorage.removeItem('wishes');
+  })();
+  function wishes() { return window.WISHES || []; }
+
+  function linkify(t) {
+    return esc(t).replace(/https?:\/\/[^\s<]+/g, function (u) {
+      return '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>';
+    });
+  }
+
+  function wish() {
+    document.title = '想做清單｜' + SITE.name;
+    var photo = null;
+    app.innerHTML =
+      '<div class="bar"><div class="wrap"><button class="back" id="back">‹ 全部食譜</button>' +
+      '<span class="bar-title">想做清單</span><span style="width:96px"></span></div></div>' +
+      '<main class="wrap form wish">' +
+      '<p class="hint">看到想試的食譜，先把連結或截圖存在這裡，家人都看得到。</p>' +
+      '<section class="panel"><textarea id="w-text" rows="3" placeholder="想做什麼？可以直接貼上連結"></textarea>' +
+      '<img id="w-preview" class="preview" hidden alt="">' +
+      '<div class="adds"><label class="ghost">＋ 加截圖<input id="w-photo" type="file" accept="image/*" hidden></label></div>' +
+      '<p class="error" id="w-err"></p><button class="primary" id="w-add">加入清單</button></section>' +
+      '<ul class="wishes" id="w-list"></ul></main>';
+
+    var text = document.getElementById('w-text'), err = document.getElementById('w-err');
+    text.value = sessionStorage.getItem('wish-draft') || '';
+
+    function draw() {
+      var list = wishes();
+      document.getElementById('w-list').innerHTML = list.length ? list.map(function (w) {
+        return '<li data-id="' + esc(w.id) + '">' +
+          (w.image ? '<a href="' + esc(wishImg[w.image] ? '#/wish' : w.image) + '"' + (wishImg[w.image] ? '' : ' target="_blank" rel="noopener"') +
+            '><img src="' + esc(wishImg[w.image] || w.image) + '" alt="截圖" loading="lazy" onerror="this.parentNode.remove()"></a>' : '') +
+          '<div class="w-body">' + (w.text ? '<div class="w-text">' + linkify(w.text) + '</div>' : '') +
+          '<span class="when">' + esc(String(w.date).replace(/-/g, '/')) + '</span></div>' +
+          '<button class="del" aria-label="從清單移除">×</button></li>';
+      }).reverse().join('') : '<li class="empty">清單是空的。</li>';
+    }
+    draw();
+
+    function save(btn, change, message, done) {
+      err.textContent = '';
+      btn.disabled = true;
+      sessionStorage.setItem('wish-draft', text.value);
+      window.Editor.saveWishes(change, message).then(function (list) {
+        if (!list) return;   // 已轉到家人密碼畫面
+        window.WISHES = list;
+        localStorage.setItem('wishes', JSON.stringify({ t: Date.now(), list: list }));
+        done();
+        draw();
+      }).catch(function () {
+        err.textContent = '沒有存成功，請確認網路後再按一次。';
+      }).then(function () { btn.disabled = false; });
+    }
+
+    document.getElementById('back').onclick = function () { location.hash = '#/'; };
+    document.getElementById('w-photo').onchange = function () {
+      var f = this.files[0], pv = document.getElementById('w-preview');
+      if (!f) return;
+      window.Editor.shrink(f).then(function (url) { photo = url; pv.src = url; pv.hidden = false; })
+        .catch(function () { err.textContent = '這張圖讀不出來，換一張試試。'; });
+    };
+    document.getElementById('w-add').onclick = function () {
+      var t = text.value.trim();
+      if (!t && !photo) return void (err.textContent = '先寫一點內容、貼連結或加一張截圖。');
+      var d = new Date(), id = 'w-' + Date.now().toString(36);
+      var item = { id: id, date: d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) };
+      if (t) item.text = t;
+      var files = [];
+      if (photo) {
+        item.image = 'images/wish/' + id + '.jpg';
+        files.push({ path: item.image, base64: photo.split(',')[1] });
+        wishImg[item.image] = photo;
+      }
+      save(this, function (list) { list.push(item); return { list: list, files: files }; }, '想做清單：新增', function () {
+        text.value = ''; photo = null;
+        sessionStorage.removeItem('wish-draft');
+        document.getElementById('w-preview').hidden = true;
+        document.getElementById('w-photo').value = '';
+      });
+    };
+    document.getElementById('w-list').onclick = function (e) {
+      var b = e.target.closest('.del');
+      if (!b) return;
+      var id = b.parentNode.dataset.id;
+      if (!confirm('確定要從清單移除嗎？')) return;
+      save(b, function (list) {
+        var w = list.find(function (x) { return x.id === id; });
+        return {
+          list: list.filter(function (x) { return x.id !== id; }),
+          files: w && w.image ? [{ path: w.image, remove: true }] : []
+        };
+      }, '想做清單：移除', function () {});
+    };
+    window.scrollTo(0, 0);
+  }
+
   /* ---------- 路由 ---------- */
 
   function route() {
@@ -371,6 +475,7 @@
       var target = e[2] && RECIPES.find(function (x) { return x.id === decodeURIComponent(e[2]); });
       if (e[1] === 'new' || target) return window.Editor.open(target || null);
     }
+    if (location.hash === '#/wish') return wish();
     var m = location.hash.match(/^#\/r\/(.+)$/);
     var r = m && RECIPES.find(function (x) { return x.id === decodeURIComponent(m[1]); });
     if (r) {
@@ -387,6 +492,11 @@
     if (card) {
       state.scroll = window.scrollY;
       location.hash = '#/r/' + encodeURIComponent(card.dataset.id);
+      return;
+    }
+    if (e.target.closest('.wish-strip')) {
+      state.scroll = window.scrollY;
+      location.hash = '#/wish';
       return;
     }
     if (e.target.closest('.fab')) {
