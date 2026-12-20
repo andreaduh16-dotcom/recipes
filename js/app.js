@@ -76,64 +76,123 @@
 
   /* ---------- 首頁 ---------- */
 
+  var GLYPH = { '全部': '全', '中式點心': '點', '中式料理': '菜', '麵包': '麵', '蛋糕': '糕', '西點': '西', '冰淇淋': '冰', '其他': '他' };
+
+  function searching() { return !!state.q.trim(); }
+
   function matches(r) {
     if (state.cat === FAV && !favs.has(r.id)) return false;
     if (state.cat !== '全部' && state.cat !== FAV && r.category !== state.cat) return false;
     if (state.sub && r.sub !== state.sub) return false;
     var q = state.q.trim().toLowerCase();
     if (!q) return true;
-    var hay = [r.title, r.category].concat(r.tags || []);
+    var hay = [r.title, r.category, r.sub || ''].concat(r.tags || []);
     (r.ingredients || []).forEach(function (g) {
       g.items.forEach(function (it) { hay.push(it.name); });
     });
     return hay.join(' ').toLowerCase().indexOf(q) >= 0;
   }
 
-  function cardHTML(r) {
-    var meta = [timeText(r.time), r.servings ? r.servings + ' ' + (r.servingsUnit || '人份') : '']
+  function metaText(r) {
+    return [timeText(r.time), r.servings ? r.servings + ' ' + (r.servingsUnit || '人份') : '']
       .filter(Boolean).join(' · ');
-    return '<button class="card" data-id="' + esc(r.id) + '">' +
-      '<div class="cover" style="--tone:' + tone(r.category) + '">' +
+  }
+
+  function coverHTML(r) {
+    return '<div class="cover" style="--tone:' + tone(r.category) + '">' +
       (r.image ? '<img src="' + esc(r.image) + '" alt="" loading="lazy" onerror="this.remove()">' : esc(r.title.charAt(0))) +
-      (favs.has(r.id) ? '<span class="heart">♥</span>' : '') +
-      '</div><div class="card-body"><h2>' + esc(r.title) + '</h2>' +
-      '<div class="meta">' + esc(meta) + '</div></div></button>';
+      (favs.has(r.id) ? '<span class="heart">♥</span>' : '') + '</div>';
+  }
+
+  function cardHTML(r) {
+    return '<button class="card" data-id="' + esc(r.id) + '">' + coverHTML(r) +
+      '<div class="card-body"><div class="kind">' + esc(r.category) + (r.sub ? ' · ' + esc(r.sub) : '') + '</div>' +
+      '<h2>' + esc(r.title) + '</h2><div class="meta">' + esc(metaText(r)) + '</div></div></button>';
+  }
+
+  // 每天固定推薦一道
+  function featureHTML() {
+    if (!RECIPES.length) return '';
+    var r = RECIPES[Math.floor(Date.now() / 86400000) % RECIPES.length];
+    return '<button class="card feature" data-id="' + esc(r.id) + '">' + coverHTML(r) +
+      '<div class="card-body"><span class="label">今日推薦</span><h2>' + esc(r.title) + '</h2>' +
+      (r.intro ? '<p>' + esc(r.intro) + '</p>' : '') +
+      '<div class="meta">' + esc(metaText(r)) + '</div></div></button>';
+  }
+
+  function section(title, list) {
+    return '<div class="sec"><h3>' + esc(title) + '</h3><span>' + list.length + ' 道</span></div>' +
+      '<div class="grid">' + list.map(cardHTML).join('') + '</div>';
+  }
+
+  // 依 order 的順序分組；不在 order 裡的歸到 rest
+  function grouped(list, key, order, rest) {
+    var html = '';
+    order.concat([null]).forEach(function (name) {
+      var part = list.filter(function (r) {
+        return name === null ? order.indexOf(r[key]) < 0 : r[key] === name;
+      });
+      if (part.length) html += section(name === null ? rest : name, part);
+    });
+    return html;
   }
 
   function drawGrid() {
     var list = RECIPES.filter(matches);
-    document.getElementById('grid').innerHTML = list.length
-      ? list.map(cardHTML).join('')
-      : '<div class="empty">' + (state.cat === FAV && !state.q
-        ? '還沒有標記常做的菜。<br>打開食譜，點右上角的「♡ 常做」就會出現在這裡。'
-        : '找不到符合的食譜，換個關鍵字試試。') + '</div>';
+    var subs = (SITE.subs || {})[state.cat] || [];
+    var html;
+    if (!list.length) {
+      html = '<div class="empty">' + (searching() ? '找不到符合的食譜，換個關鍵字試試。'
+        : state.cat === FAV ? '還沒有標記常做的食譜。<br>打開食譜，點右上角的「♡ 常做」就會出現在這裡。'
+        : '這裡還沒有食譜。<br>按右下角的「＋ 新增食譜」加第一道。') + '</div>';
+    } else if (searching()) {
+      html = section('找到的食譜', list);
+    } else if (state.cat === '全部') {
+      html = featureHTML() + grouped(list, 'category', SITE.categories, '其他');
+    } else if (state.cat === FAV) {
+      html = section('常做的食譜', list);
+    } else if (subs.length && !state.sub) {
+      html = grouped(list, 'sub', subs, '還沒分細項');
+    } else {
+      html = section(state.sub || state.cat, list);
+    }
+    document.getElementById('grid').innerHTML = html;
   }
 
   function drawChips() {
-    var used = SITE.categories.filter(function (c) {
-      return RECIPES.some(function (r) { return r.category === c; });
-    });
-    document.getElementById('chips').innerHTML = ['全部', FAV].concat(used).map(function (c) {
-      return '<button class="chip' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>';
+    function count(c) { return RECIPES.filter(function (r) { return r.category === c; }).length; }
+    var tiles = ['全部'].concat(SITE.categories).map(function (c) {
+      var n = c === '全部' ? RECIPES.length : count(c);
+      return '<button class="tile' + (c === state.cat ? ' on' : '') + '" data-cat="' + esc(c) + '" style="--tone:' +
+        (c === '全部' ? 'var(--blue)' : tone(c)) + '"><span class="glyph">' + esc(GLYPH[c] || c.charAt(0)) + '</span>' +
+        '<b>' + esc(c) + '</b><small>' + n + ' 道</small></button>';
     }).join('');
-    // 第二層：選到有細項的大類時才出現
-    var subs = ((SITE.subs || {})[state.cat] || []).filter(function (s) {
-      return RECIPES.some(function (r) { return r.category === state.cat && r.sub === s; });
-    });
-    document.getElementById('subs').innerHTML = !subs.length ? '' : [''].concat(subs).map(function (s) {
-      return '<button class="chip' + (s === state.sub ? ' on' : '') + '" data-sub="' + esc(s) + '">' + esc(s || '全部') + '</button>';
-    }).join('');
+
+    // 第二層：選到有細項的大類時，列出全部細項
+    var subs = (SITE.subs || {})[state.cat] || [];
+    var subHTML = !subs.length ? '' : '<div class="subs"><span class="subs-title">' + esc(state.cat) + '的細項</span><div class="chips">' +
+      [''].concat(subs).map(function (s) {
+        var n = RECIPES.filter(function (r) { return r.category === state.cat && (!s || r.sub === s); }).length;
+        return '<button class="chip' + (s === state.sub ? ' on' : '') + (n ? '' : ' none') + '" data-sub="' + esc(s) + '">' +
+          esc(s || '全部') + '<i>' + n + '</i></button>';
+      }).join('') + '</div></div>';
+
+    document.getElementById('chips').innerHTML =
+      '<div class="sec"><h3>分類</h3><button class="chip fav-chip' + (state.cat === FAV ? ' on' : '') + '" data-cat="' + FAV + '">' +
+      FAV + '<i>' + favs.size + '</i></button></div><div class="tiles">' + tiles + '</div>' + subHTML;
   }
 
   function home() {
     document.title = SITE.name;
+    var used = SITE.categories.filter(function (c) { return RECIPES.some(function (r) { return r.category === c; }); });
     app.innerHTML =
-      '<header class="hero"><div class="wrap"><h1>' + esc(SITE.name) + '</h1>' +
-      '<p>' + esc(SITE.subtitle) + ' · 共 ' + RECIPES.length + ' 道</p></div></header>' +
+      '<header class="hero"><div class="wrap"><p class="kicker">' + esc(SITE.subtitle) + '</p><h1>' + esc(SITE.name) + '</h1>' +
+      '<div class="stats"><span><b>' + RECIPES.length + '</b>道食譜</span><span><b>' + used.length + '</b>個分類</span>' +
+      '<span><b>' + favs.size + '</b>道常做</span></div></div></header>' +
       '<main class="wrap">' +
       '<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>' +
       '<input id="q" type="search" placeholder="找菜名或食材，例如：奶油" autocomplete="off" value="' + esc(state.q) + '"></div>' +
-      '<div class="chips" id="chips"></div><div class="chips subs" id="subs"></div><div class="grid" id="grid"></div></main>' +
+      '<div id="chips"></div><div id="grid" class="list"></div></main>' +
       '<button class="fab" id="add">＋ 新增食譜</button>';
     drawChips();
     drawGrid();
@@ -168,7 +227,7 @@
       '<button class="back" id="back">‹ 全部食譜</button>' +
       '<span><button id="edit">編輯</button><button class="fav" id="fav"></button></span></div></div>' +
       '<main class="wrap">' +
-      '<div class="head"><div class="cat">' + esc(r.category) + (r.sub ? ' · ' + esc(r.sub) : '') + '</div><h1>' + esc(r.title) + '</h1>' +
+      '<div class="head" style="--tone:' + tone(r.category) + '" data-glyph="' + esc(r.title.charAt(0)) + '"><div class="cat">' + esc(r.category) + (r.sub ? ' · ' + esc(r.sub) : '') + '</div><h1>' + esc(r.title) + '</h1>' +
       (r.intro ? '<p class="intro">' + esc(r.intro) + '</p>' : '') +
       '<div class="facts">' +
       (r.time ? '<span class="fact">約 ' + esc(timeText(r.time)) + '</span>' : '') +
@@ -342,9 +401,10 @@
       drawGrid();
       return;
     }
-    var chip = e.target.closest('.chip[data-cat]');
+    var chip = e.target.closest('[data-cat]');
     if (chip) {
-      state.cat = chip.dataset.cat;
+      // 再點一次已選的分類就回到全部
+      state.cat = chip.dataset.cat === state.cat ? '全部' : chip.dataset.cat;
       state.sub = '';
       drawChips();
       drawGrid();
