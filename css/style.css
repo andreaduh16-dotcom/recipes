@@ -510,3 +510,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .tiles { grid-template-columns: repeat(10, 1fr); }
 @media (max-width: 1000px) { .tiles { grid-template-columns: repeat(5, 1fr); } }
 @media (max-width: 560px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+
+/* 分類卡回到九格：電腦一排、平板五欄、手機三乘三 */
+.tiles { grid-template-columns: repeat(9, 1fr); }
+@media (max-width: 1000px) { .tiles { grid-template-columns: repeat(5, 1fr); } }
+@media (max-width: 560px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
