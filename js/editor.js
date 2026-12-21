@@ -184,6 +184,24 @@
       g.items.forEach(function (it) { ings += ingRow(it); });
     });
 
+    // 份量單位：依大類（細項優先）帶入常用單位，使用者自己改過就不再自動換
+    var UNITS = {
+      '中式點心': ['個', '片', '塊', '碗', '人份'], '中式料理': ['人份', '盤', '碗', '張'],
+      '西式料理': ['人份', '盤', '個'], '麵包': ['個', '條', '片'], '蛋糕': ['個', '條', '片'],
+      '西點': ['個', '片', '杯', '盤'], '冰淇淋': ['球', '盒', '杯', '支'], '其他': ['人份', '個', '杯']
+    };
+    var SUB_UNIT = {
+      '甜湯': '碗', '凍類': '杯', '酥餅餅乾': '片', '糕粿': '塊', '吐司': '條', '蛋糕捲': '條', '磅蛋糕': '條',
+      '餅乾': '片', '布丁': '杯', '果凍': '杯', '餅類': '張', '湯品': '碗', '濃湯': '碗', '披薩': '個'
+    };
+    function unitList() {
+      var list = (UNITS[cat] || ['人份', '個']).slice(), d = SUB_UNIT[sub];
+      if (d) { list = list.filter(function (u) { return u !== d; }); list.unshift(d); }
+      return list;
+    }
+    var unitAuto = !(r.servings || r.servingsUnit);
+    var unit0 = unitAuto ? unitList()[0] : (r.servingsUnit || '人份');
+
     shell(orig ? '編輯食譜' : '新增食譜',
       '<label class="field"><span>菜名</span><input id="f-title" value="' + esc(r.title) + '"></label>' +
       '<div class="field"><span>分類</span><div class="pick" id="f-cat">' +
@@ -192,7 +210,7 @@
       }).join('') + '</div><div class="pick subpick" id="f-sub"></div></div>' +
       '<div class="field"><span>這個配方做出來的份量</span><div class="two">' +
       '<input id="f-serv" type="number" inputmode="numeric" min="1" placeholder="數量，例如：12" value="' + esc(r.servings) + '">' +
-      '<input id="f-unit" placeholder="單位，例如：個、條、人份" value="' + esc(r.servingsUnit || (orig ? '人份' : '')) + '"></div></div>' +
+      '<input id="f-unit" placeholder="單位，可以自己打" value="' + esc(unit0) + '"></div><div class="pick subpick" id="f-units"></div></div>' +
       '<label class="field"><span>全部大約幾分鐘<em>可不填，含發酵或冷藏</em></span><input id="f-time" type="number" inputmode="numeric" min="1" value="' + esc(r.time) + '"></label>' +
       '<div class="two"><label class="field"><span>烤溫與時間<em>可不填</em></span><input id="f-oven" placeholder="例如：180°C 烤 15 分鐘" value="' + esc(r.oven) + '"></label>' +
       '<label class="field"><span>模具<em>可不填</em></span><input id="f-mold" placeholder="例如：6 吋圓模" value="' + esc(r.mold) + '"></label></div>' +
@@ -218,11 +236,28 @@
       }).join('');
     }
     drawSub();
+    function drawUnits(refill) {
+      if (refill && unitAuto) $('f-unit').value = unitList()[0];
+      var now = $('f-unit').value.trim();
+      $('f-units').innerHTML = unitList().map(function (u) {
+        return '<button type="button" class="chip' + (u === now ? ' on' : '') + '" data-u="' + esc(u) + '">' + esc(u) + '</button>';
+      }).join('');
+    }
+    drawUnits();
+    $('f-unit').oninput = function () { unitAuto = false; drawUnits(); };
+    $('f-units').onclick = function (e) {
+      var b = e.target.closest('.chip');
+      if (!b) return;
+      $('f-unit').value = b.dataset.u;
+      unitAuto = false;
+      drawUnits();
+    };
     $('f-sub').onclick = function (e) {
       var b = e.target.closest('.chip');
       if (!b) return;
       sub = sub === b.dataset.s ? '' : b.dataset.s;
       drawSub();
+      drawUnits(true);
     };
     $('f-cat').onclick = function (e) {
       var b = e.target.closest('.chip');
@@ -230,6 +265,7 @@
       if (cat !== b.dataset.c) sub = '';
       cat = b.dataset.c;
       drawSub();
+      drawUnits(true);
       this.querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x === b); });
     };
     function add(listId, html) {
@@ -260,7 +296,7 @@
       set('sub', sub);
       set('servings', parseInt($('f-serv').value, 10) || null);
       var unit = $('f-unit').value.trim();
-      set('servingsUnit', unit === '人份' ? '' : unit);
+      set('servingsUnit', unit === '人份' || !parseInt($('f-serv').value, 10) ? '' : unit);
       set('time', parseInt($('f-time').value, 10) || null);
       set('oven', $('f-oven').value.trim());
       set('mold', $('f-mold').value.trim());
